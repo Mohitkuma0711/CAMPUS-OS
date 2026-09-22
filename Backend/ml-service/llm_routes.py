@@ -6,6 +6,14 @@ from skill_suggestions import suggest_skills
 llm_routes = Blueprint("llm_routes", __name__, url_prefix="/api/llm")
 
 
+def _cache_params(payload):
+    """Extract cache-control fields from the request payload."""
+    return {
+        "force_refresh": payload.get("force_refresh", False),
+        "prompt_version": payload.get("prompt_version", "v1"),
+    }
+
+
 def _prompt_for(field_name, payload):
     return f"CareerOS {field_name} task. Return concise, useful results for this input:\n{payload}"
 
@@ -57,10 +65,15 @@ RULES:
 
 @llm_routes.post("/resume-feedback")
 def resume_feedback():
+    payload = request.get_json(silent=True) or {}
+    cache = _cache_params(payload)
     result = generate(
-        _prompt_for("resume feedback", request.get_json(silent=True) or {}),
+        _prompt_for("resume feedback", payload),
         response_format="json",
         provider="gemini",
+        task="resume_feedback",
+        prompt_version=cache["prompt_version"],
+        force_refresh=cache["force_refresh"],
     )
     return jsonify(result)
 
@@ -76,21 +89,42 @@ def title_skill_suggestions():
 
 @llm_routes.post("/ats-check")
 def ats_check():
-    result = generate(_prompt_for("ATS keyword checking", request.get_json(silent=True) or {}), response_format="json")
+    payload = request.get_json(silent=True) or {}
+    cache = _cache_params(payload)
+    result = generate(
+        _prompt_for("ATS keyword checking", payload),
+        response_format="json",
+        task="ats_check",
+        prompt_version=cache["prompt_version"],
+        force_refresh=cache["force_refresh"],
+    )
     return jsonify(result)
 
 
 @llm_routes.post("/test-generator")
 def test_generator():
-    result = generate(_prompt_for("test question generation", request.get_json(silent=True) or {}), response_format="json")
+    payload = request.get_json(silent=True) or {}
+    cache = _cache_params(payload)
+    result = generate(
+        _prompt_for("test question generation", payload),
+        response_format="json",
+        task="test_generator",
+        prompt_version=cache["prompt_version"],
+        force_refresh=cache["force_refresh"],
+    )
     return jsonify(result)
 
 
 @llm_routes.post("/mock-interview-feedback")
 def mock_interview_feedback():
+    payload = request.get_json(silent=True) or {}
+    cache = _cache_params(payload)
     result = generate(
-        _prompt_for("mock interview feedback", request.get_json(silent=True) or {}),
+        _prompt_for("mock interview feedback", payload),
         provider="api",
+        task="mock_interview_feedback",
+        prompt_version=cache["prompt_version"],
+        force_refresh=cache["force_refresh"],
     )
     return jsonify({"feedback": result})
 
@@ -98,12 +132,19 @@ def mock_interview_feedback():
 @llm_routes.post("/improve-resume")
 def improve_resume():
     payload = request.get_json(silent=True) or {}
+    cache = _cache_params(payload)
     resume = payload.get("resume")
     if not resume or not isinstance(resume, dict):
         return jsonify({"error": "Missing or invalid 'resume' in request body"}), 400
 
     prompt = IMPROVE_RESUME_PROMPT.format(resume_data=json.dumps(resume, indent=2))
-    result = generate(prompt, response_format="json")
+    result = generate(
+        prompt,
+        response_format="json",
+        task="improve_resume",
+        prompt_version=cache["prompt_version"],
+        force_refresh=cache["force_refresh"],
+    )
 
     # Guardrail: validate output structure
     if not isinstance(result, dict) or "issues" not in result:

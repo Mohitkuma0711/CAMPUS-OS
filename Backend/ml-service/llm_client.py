@@ -1,18 +1,27 @@
 import json
 import logging
 import os
+import sys
+import time
 from typing import Any
 
 import requests
 
 from api_llm_client import APIUnavailableError
 from api_llm_client import generate as generate_api
+from cache.llm_cache import get_cached, set_cached, get_task_ttl
 from gemini_client import generate as generate_gemini
 
 LOGGER = logging.getLogger(__name__)
 OLLAMA_DEFAULT_HOST = "http://localhost:11434"
 JSON_MODEL = "qwen2.5:7b"
 TEXT_MODEL = "llama3.1:8b"
+
+
+def _log_event(event_type, **extra):
+    """Emit a structured JSONL log line for observability."""
+    record = {"ts": time.time(), "type": event_type, **extra}
+    print(json.dumps(record), file=sys.stderr, flush=True)
 
 
 class LocalLLMUnavailableError(RuntimeError):
@@ -70,29 +79,64 @@ def _generate_local(prompt, response_format, model):
     raise ValueError(f"Local LLM returned invalid JSON after 2 attempts: {last_error}")
 
 
-def generate(prompt, response_format="text", model=None, provider=None):
+def generate(
+    prompt,
+    response_format="text",
+    model=None,
+    provider=None,
+    task=None,
+    prompt_version="v1",
+    force_refresh=False,
+    ttl_seconds=None,
+):
     """Generate through Ollama or the configured API using one stable interface.
 
     ``provider='api'`` is an explicit per-call override. Otherwise LLM_PROVIDER
     selects the provider, and FALLBACK_TO_API controls local failure recovery.
+
+    When ``task`` and ``prompt_version`` are supplied, responses are cached in
+    SQLite keyed by SHA-256(prompt_version:model:prompt).  Pass
+    ``force_refresh=True`` to bypass the cache explicitly.
     """
     selected_provider = provider or os.getenv("LLM_PROVIDER", "gemini").lower()
     selected_model = model or _default_model(response_format)
 
+    # --- cache lookup ---
+    use_cache = task is not None and not force_refresh
+    if use_cache:
+        cached = get_cached(prompt, selected_model, prompt_version, ttl_seconds, task)
+        if cached is not None:
+            _log_event("llm_cache_hit", task=task, model=selected_model, prompt_version=prompt_version)
+            if response_format == "json":
+                try:
+                    return json.loads(cached)
+                except (TypeError, json.JSONDecodeError):
+                    pass
+            return cached
+        _log_event("llm_cache_miss", task=task, model=selected_model, prompt_version=prompt_version)
+
+    # --- call LLM ---
     if selected_provider == "gemini":
-        return generate_gemini(prompt, response_format=response_format, model=model)
-    if selected_provider == "api":
-        return generate_api(prompt, response_format=response_format, model=model)
-    if selected_provider != "local":
+        result = generate_gemini(prompt, response_format=response_format, model=model)
+    elif selected_provider == "api":
+        result = generate_api(prompt, response_format=response_format, model=model)
+    elif selected_provider == "local":
+        try:
+            result = _generate_local(prompt, response_format, selected_model)
+        except LocalLLMUnavailableError:
+            if os.getenv("FALLBACK_TO_API", "false").lower() == "true":
+                LOGGER.warning("Ollama unavailable; falling back to the configured API LLM")
+                result = generate_api(prompt, response_format=response_format, model=model)
+            else:
+                raise
+    else:
         raise ValueError("LLM_PROVIDER must be 'local', 'gemini', or 'api'")
 
-    try:
-        return _generate_local(prompt, response_format, selected_model)
-    except LocalLLMUnavailableError:
-        if os.getenv("FALLBACK_TO_API", "false").lower() == "true":
-            LOGGER.warning("Ollama unavailable; falling back to the configured API LLM")
-            return generate_api(prompt, response_format=response_format, model=model)
-        raise
+    # --- cache store ---
+    if use_cache:
+        set_cached(prompt, selected_model, result, prompt_version, task)
+
+    return result
 
 
 def check_local_llm():
