@@ -4,10 +4,9 @@ A full-stack career development platform.
 
 ## Project Structure
 
-- `Frontend/client/`: React frontend (Vite)
-- `Backend/server/`: Node.js Express backend (Core APIs)
-- `Backend/ml-service/`: Flask service (AI/ML endpoints)
-- `Models/`: Shared Mongoose persistence models
+- `client/`: React frontend (Vite)
+- `server/`: Node.js Express backend (Core APIs and Mongoose models)
+- `ml-service/`: Flask service (AI/ML endpoints)
 - `DB/`: Firebase/Firestore config, collection contracts, query layer, and security rules
 - `env/`: centralized local environment files and service-specific templates
 
@@ -16,11 +15,10 @@ A full-stack career development platform.
 ## Local setup
 
 1. Copy the relevant templates in `env/` to their active service filenames. See [`env/README.md`](env/README.md).
-2. Install shared model dependencies: `cd Models && npm install`.
-3. Install DB dependencies: `cd DB && npm install`.
-4. Start the API: `cd Backend/server && npm install && npm run dev` (port `5000`).
-5. Start the ML service: `cd Backend/ml-service && .venv/bin/python app.py` (port `5001`).
-6. Start the client: `cd Frontend/client && npm install && npm run dev` (Vite port `5173`).
+2. Install DB dependencies: `cd DB && npm install`.
+3. Start the API: `cd server && npm install && npm run dev` (port `5000`).
+4. Start the ML service: `cd ml-service && .venv/bin/python app.py` (port `5001`).
+5. Start the client: `cd client && npm install && npm run dev` (Vite port `5173`).
 
 Health checks:
 

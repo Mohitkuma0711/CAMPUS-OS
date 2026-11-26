@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Build-time sanity check for required VITE_FIREBASE_* environment variables.
- * Reads from env/.env (matching Vite's envDir: ../../env) before build.
+ * Reads from env/.env (matching Vite's envDir: ../env) before build.
  *
  * Exit code 1 = build should be blocked.
  */
@@ -9,8 +9,8 @@
 const { readFileSync } = require('fs');
 const { resolve } = require('path');
 
-// Load env/.env the same way Vite would (envDir: ../../env)
-const envPath = resolve(__dirname, '../../../env/.env');
+// Load env/.env the same way Vite would (envDir: ../env)
+const envPath = resolve(__dirname, '../../env/.env');
 try {
   const raw = readFileSync(envPath, 'utf8');
   for (const line of raw.split('\n')) {

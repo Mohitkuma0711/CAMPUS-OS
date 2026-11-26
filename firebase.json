@@ -1,9 +1,9 @@
 {
   "hosting": {
-    "public": "Frontend/client/dist",
+    "public": "client/dist",
     "predeploy": [
-      "npm --prefix Frontend/client install",
-      "npm --prefix Frontend/client run build"
+      "npm --prefix client install",
+      "npm --prefix client run build"
     ],
     "ignore": [
       "firebase.json",

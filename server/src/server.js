@@ -9,7 +9,7 @@ const userRoutes = require('./routes/userRoutes');
 const resumeRoutes = require('./routes/resumeRoutes');
 
 // Load environment variables from the workspace-level environment folder.
-dotenv.config({ path: path.resolve(__dirname, '../../../env/server.env') });
+dotenv.config({ path: path.resolve(__dirname, '../../env/server.env') });
 
 const app = express();
 const PORT = process.env.PORT || 5000;

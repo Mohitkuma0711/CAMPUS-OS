@@ -1,5 +1,5 @@
 const express = require('express');
-const ResumeDraft = require('../../../../Models/ResumeDraft');
+const ResumeDraft = require('../models/ResumeDraft');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();

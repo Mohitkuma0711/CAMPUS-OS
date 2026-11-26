@@ -35,7 +35,7 @@ The ML service returns typed failures and the Node service translates them to us
 ## Local operations
 
 ```bash
-cd Backend/ml-service
+cd ml-service
 .venv/bin/python app.py
 ```
 
