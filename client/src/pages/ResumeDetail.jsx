@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { deleteResumeDocument, forkResumeVersion, subscribeToUserDocument } from '../lib/firestore'
 import { formatActivityDate } from '../hooks/useDashboardActivity.js'
-import ResumeBuilder from '../components/ResumeBuilder.jsx'
+import ResumeBuilder from '../features/resume/ResumeBuilder.jsx'
 import './Dashboard.css'
 
 export default function ResumeDetail() {

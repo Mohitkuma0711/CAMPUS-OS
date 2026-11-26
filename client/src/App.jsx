@@ -6,8 +6,8 @@ import ResumeDetail from './pages/ResumeDetail.jsx'
 import SignInPage from './pages/SignInPage.jsx'
 import ComingSoon from './pages/ComingSoon.jsx'
 import NotFound from './pages/NotFound.jsx'
-import ResumeBuilder from './components/ResumeBuilder.jsx'
-import ProtectedRoute from './components/ProtectedRoute.jsx'
+import ResumeBuilder from './features/resume/ResumeBuilder.jsx'
+import ProtectedRoute from './shared/components/ProtectedRoute.jsx'
 
 const navItems = [
   { to: '/', label: 'Your activity', icon: LayoutDashboard },

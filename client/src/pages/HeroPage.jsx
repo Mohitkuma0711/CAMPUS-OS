@@ -1,7 +1,7 @@
 import { ArrowRight, Sparkles } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
-import CareerHero3D from '../components/CareerHero3D.jsx'
+import CareerHero3D from '../features/hero/CareerHero3D.jsx'
 
 const destinations = {
   resume: '/resume',
