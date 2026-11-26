@@ -316,11 +316,6 @@ function RpEntry({ primary, secondary, dates, description, highlighted, prefix }
   </div>
 }
 
-function ResumePreviewSection({ title, items, primary, secondary }) {
-  if (!items.length) return null
-  return <section className="paper-section"><h2>{title}</h2>{items.map((item, index) => <div className="paper-entry" key={index}><div className="paper-entry-header"><strong>{item[primary]}</strong>{item.dates && <span className="paper-dates">{item.dates}</span>}</div><span>{item[secondary]}</span><p>{item.description || item.achievements || item.technologies}</p></div>)}</section>
-}
-
 export default function ResumeBuilder({ initialResume, resumeId }) {
   const navigate = useNavigate()
   const location = useLocation()

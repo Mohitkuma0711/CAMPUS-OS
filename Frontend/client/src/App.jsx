@@ -8,7 +8,6 @@ import ComingSoon from './pages/ComingSoon.jsx'
 import NotFound from './pages/NotFound.jsx'
 import ResumeBuilder from './components/ResumeBuilder.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
-import './App.css'
 
 const navItems = [
   { to: '/', label: 'Your activity', icon: LayoutDashboard },
