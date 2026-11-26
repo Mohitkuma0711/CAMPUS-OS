@@ -20,7 +20,7 @@ def generate(prompt, response_format="text", model=None):
     if not api_key or api_key.startswith("your-"):
         raise GeminiUnavailableError("Gemini is not configured: set GEMINI_API_KEY")
 
-    selected_model = model or os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+    selected_model = model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     endpoint = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
         f"{selected_model}:generateContent"
@@ -42,7 +42,9 @@ def generate(prompt, response_format="text", model=None):
         response.raise_for_status()
         content = response.json()["candidates"][0]["content"]["parts"][0]["text"]
     except requests.RequestException as error:
-        raise GeminiUnavailableError(f"Gemini request failed: {error}") from error
+        status = getattr(getattr(error, "response", None), "status_code", None)
+        detail = f"HTTP {status}" if status else type(error).__name__
+        raise GeminiUnavailableError(f"Gemini request failed ({detail})") from error
     except (KeyError, IndexError, TypeError, ValueError) as error:
         raise GeminiUnavailableError(f"Gemini returned an unusable response: {error}") from error
 
