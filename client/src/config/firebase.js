@@ -42,7 +42,7 @@ if (import.meta.env.VITE_TEST_MODE === 'true') {
     },
     get currentUser() { return mockUser },
   }
-  db = {}
+  db = null
 } else {
   const missingVars = ['VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_PROJECT_ID', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_APP_ID']
     .filter((name) => !import.meta.env[name])
