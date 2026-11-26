@@ -7,6 +7,8 @@ import { getActiveDraft, saveResumeDraft, saveResumeVersion, saveResumeVersionWi
 import JobTitleSkillSuggestions from './JobTitleSkillSuggestions.jsx'
 import ResumeImprover from './ResumeImprover.jsx'
 
+const mlServiceUrl = (import.meta.env.VITE_ML_API_URL || 'http://localhost:5001').replace(/\/$/, '')
+
 const emptyResume = {
   experienceLevel: null,
   basics: { name: '', targetRole: '', email: '', phone: '', location: '', summary: '' },
@@ -353,6 +355,9 @@ export default function ResumeBuilder({ initialResume, resumeId }) {
   const [detailMode, setDetailMode] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [error, setError] = useState('')
+  const [improving, setImproving] = useState(false)
+  const [improveNote, setImproveNote] = useState('')
+  const [previousAnswer, setPreviousAnswer] = useState(null)
   const [saved, setSaved] = useState(false)
   const [activeDraft, setActiveDraft] = useState(null)
   const [showTitleSkills, setShowTitleSkills] = useState(() => new URLSearchParams(location.search).has('skills'))
@@ -585,12 +590,45 @@ export default function ResumeBuilder({ initialResume, resumeId }) {
   }
 
   const answer = item?.[question?.[0]] || ''
+  const improveCurrentAnswer = async () => {
+    const trimmed = answer.trim()
+    if (!trimmed || improving) return
+    setImproving(true)
+    setError('')
+    setImproveNote('')
+    try {
+      const response = await fetch(`${mlServiceUrl}/api/llm/improve-answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          answer: trimmed,
+          field: question[0],
+          section: section.key,
+          question: question[1],
+          targetRole: resume.basics?.targetRole || '',
+          experienceLevel: resume.experienceLevel || 'fresher',
+        }),
+      })
+      const data = await response.json()
+      if (!response.ok || !data.improved) throw new Error(data.error || 'Could not improve answer right now.')
+      setPreviousAnswer(answer)
+      updateAnswer(data.improved)
+      setImproveNote(data.notes || 'ATS-proofed and improved.')
+    } catch (requestError) {
+      setError(requestError.message || 'Could not improve answer right now.')
+    } finally {
+      setImproving(false)
+    }
+  }
+
   const advance = (skip = false) => {
     if (!skip) {
       const message = question[3] ? '' : validate(question[0], answer)
       if (message) return setError(message)
     }
     setError('')
+    setImproveNote('')
+    setPreviousAnswer(null)
     if (questionIndex < questions.length - 1) return setQuestionIndex((c) => c + 1)
     if (detailMode) { setDetailMode(false); setQuestionIndex(0); setMode('recap'); return }
     setQuestionIndex(0)
@@ -674,11 +712,26 @@ export default function ResumeBuilder({ initialResume, resumeId }) {
       <div className="answer-area">
         {section.key === 'skills' && question[0] === 'skills' && <><button type="button" className="skill-helper-link" onClick={() => setShowTitleSkills((visible) => !visible)}>Not sure what skills to add? Tell me the job title you&apos;re targeting.</button>{showTitleSkills && <JobTitleSkillSuggestions onConfirm={addSuggestedSkills} onDismiss={() => setShowTitleSkills(false)} />}{showJDUpgrade && <p className="jd-upgrade">Have a specific job posting? <button type="button" onClick={() => navigate('/ats')}>Paste the JD for a more precise match.</button></p>}</>}
         <label htmlFor="resume-answer">Your answer</label>
-        <textarea id="resume-answer" autoFocus value={answer} placeholder={question[2]} onChange={(e) => { updateAnswer(e.target.value); setError('') }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); advance() } }} rows={question[0] === 'description' || question[0] === 'achievements' || question[0] === 'summary' ? 4 : 2} />
+        <textarea id="resume-answer" autoFocus value={answer} placeholder={question[2]} onChange={(e) => { updateAnswer(e.target.value); setError(''); setImproveNote(''); setPreviousAnswer(null) }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); advance() } }} rows={question[0] === 'description' || question[0] === 'achievements' || question[0] === 'summary' ? 4 : 2} />
+        {improveNote && (
+          <div className="improve-note">
+            <span><Sparkles size={13} /> {improveNote}</span>
+            {previousAnswer !== null && (
+              <button type="button" className="improve-undo" onClick={() => { updateAnswer(previousAnswer); setPreviousAnswer(null); setImproveNote('') }}>
+                Undo
+              </button>
+            )}
+          </div>
+        )}
         {error && <p className="field-error">{error}</p>}
         <div className="answer-actions">
           <button className="skip-button" onClick={() => advance(true)}><SkipForward size={15} /> {question[3] ? 'Skip for now' : 'Clear answer'}</button>
-          <button className="primary-button" onClick={() => advance()}>{questionIndex === questions.length - 1 ? 'Review section' : 'Next'} <ArrowRight size={16} /></button>
+          <div className="answer-actions-right">
+            <button type="button" className="ats-improve-button" onClick={improveCurrentAnswer} disabled={improving || !answer.trim()}>
+              <Sparkles size={15} /> {improving ? 'Improving...' : 'Improve & ATS-proof'}
+            </button>
+            <button className="primary-button" onClick={() => advance()}>{questionIndex === questions.length - 1 ? 'Review section' : 'Next'} <ArrowRight size={16} /></button>
+          </div>
         </div>
       </div>
     </div>

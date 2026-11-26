@@ -24,7 +24,13 @@
 .answer-area textarea:focus { border-color: #51937d; box-shadow: 0 0 0 3px #dcebe1; }
 .answer-area textarea::placeholder { color: #b1bbb4; }
 .field-error { color: #ad5c48; font-size: 12px; margin: 8px 0; }
-.answer-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+.answer-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.answer-actions-right { display: flex; align-items: center; gap: 10px; }
+.ats-improve-button { border: 1px solid #b8d3c5; display: inline-flex; align-items: center; gap: 7px; background: #eef6f1; color: #1d594d; border-radius: 6px; padding: 11px 14px; font-size: 12px; font-weight: 500; cursor: pointer; transition: background .15s, border-color .15s; }
+.ats-improve-button:hover:not(:disabled) { background: #e1efe7; border-color: #51937d; }
+.ats-improve-button:disabled { opacity: .55; cursor: not-allowed; }
+.improve-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 0; padding: 9px 12px; border-radius: 6px; background: #eef6f1; color: #1d594d; font-size: 12px; }
+.improve-undo { border: 0; background: transparent; color: #1d594d; font-size: 12px; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0; }
 .skip-button { color: #8a968e; }
 .resume-builder .primary-button, .resume-preview-page .primary-button { border: 0; display: inline-flex; align-items: center; gap: 8px; background: #1d594d; color: white; border-radius: 6px; padding: 13px 17px; font-size: 12px; }
 

@@ -1,3 +1,5 @@
+import json
+
 from flask import Blueprint, jsonify, request
 
 from llm_client import generate
@@ -172,3 +174,64 @@ def improve_resume():
     result.setdefault("summary", "")
 
     return jsonify(result)
+
+
+IMPROVE_ANSWER_PROMPT = """You are an expert ATS (Applicant Tracking System) resume writer.
+Improve the candidate's draft answer for a single resume field so it is ATS-proofed, clear, concise, and impact-oriented.
+
+CONTEXT:
+- Target role: {target_role}
+- Experience level: {experience_level}
+- Section: {section}
+- Field: {field}
+- Question: {question}
+- Candidate's draft answer:
+{answer}
+
+RULES:
+1. Preserve the candidate's factual meaning; NEVER invent metrics, companies, or skills they did not mention.
+2. For descriptions/achievements/summaries: start with strong action verbs, remove passive phrasing ("worked on", "helped with", "responsible for"), tighten fluff, and format cleanly for ATS parsers (plain text, no special unicode bullets or markdown).
+3. For job titles/roles/skills: standardize to crisp, industry-recognized ATS keywords.
+4. Keep the output ready to paste directly into the resume field.
+
+Return ONLY a JSON object:
+{{
+  "improved": "<rewritten ATS-proofed text>",
+  "notes": "<one short sentence explaining what was improved>"
+}}"""
+
+
+@llm_routes.post("/improve-answer")
+def improve_answer():
+    payload = request.get_json(silent=True) or {}
+    cache = _cache_params(payload)
+    answer = str(payload.get("answer", "")).strip()
+    if not answer:
+        return jsonify({"error": "Enter some text before improving."}), 400
+
+    prompt = IMPROVE_ANSWER_PROMPT.format(
+        target_role=str(payload.get("targetRole") or "Not specified"),
+        experience_level=str(payload.get("experienceLevel") or "fresher"),
+        section=str(payload.get("section") or "resume"),
+        field=str(payload.get("field") or "answer"),
+        question=str(payload.get("question") or ""),
+        answer=answer,
+    )
+    try:
+        result = generate(
+            prompt,
+            response_format="json",
+            task="improve_answer",
+            prompt_version=cache["prompt_version"],
+            force_refresh=cache["force_refresh"],
+        )
+    except Exception as error:
+        return jsonify({"error": str(error) or "AI improvement service is currently unavailable."}), 503
+
+    if not isinstance(result, dict) or not str(result.get("improved", "")).strip():
+        return jsonify({"error": "LLM returned invalid structure", "raw": result}), 500
+
+    return jsonify({
+        "improved": str(result["improved"]).strip(),
+        "notes": str(result.get("notes", "Rewritten for clarity and ATS compatibility.")).strip(),
+    })
