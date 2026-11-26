@@ -5,7 +5,6 @@ import logging
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from llm_client import check_local_llm
 from llm_routes import llm_routes
 
 # Load environment variables from the workspace-level environment folder.
@@ -25,7 +24,5 @@ def health_check():
     }), 200
 
 if __name__ == '__main__':
-    if os.getenv("LLM_PROVIDER", "gemini").lower() == "local":
-        check_local_llm()
     port = int(os.getenv("PORT", 5001))
     app.run(host='0.0.0.0', port=port, debug=True)

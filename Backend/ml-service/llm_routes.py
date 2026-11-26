@@ -70,7 +70,6 @@ def resume_feedback():
     result = generate(
         _prompt_for("resume feedback", payload),
         response_format="json",
-        provider="gemini",
         task="resume_feedback",
         prompt_version=cache["prompt_version"],
         force_refresh=cache["force_refresh"],
@@ -121,7 +120,6 @@ def mock_interview_feedback():
     cache = _cache_params(payload)
     result = generate(
         _prompt_for("mock interview feedback", payload),
-        provider="api",
         task="mock_interview_feedback",
         prompt_version=cache["prompt_version"],
         force_refresh=cache["force_refresh"],

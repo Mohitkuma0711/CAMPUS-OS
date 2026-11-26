@@ -39,6 +39,6 @@ Firestore details, collection schemas, logical references, and migration boundar
 ## Engineering handoff
 
 - [System architecture](docs/ARCHITECTURE.md) — runtime boundaries, request flow, data ownership, auth, environments, and failure isolation.
-- [LLM architecture](docs/LLM_ARCHITECTURE.md) — local Ollama/API routing and task failure contracts.
+- [LLM architecture](docs/LLM_ARCHITECTURE.md) — Gemini API routing and task failure contracts.
 - [Conventions](docs/CONVENTIONS.md) — naming, commits, branches, and dependency boundaries.
 - `env/` — per-service environment templates; browser-safe Firebase settings are separated from server secrets.

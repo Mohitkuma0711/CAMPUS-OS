@@ -40,7 +40,7 @@ def _default_model(response_format):
 
 
 def _is_api_provider(provider):
-    return (provider or os.getenv("LLM_PROVIDER", "local")).lower() == "api"
+    return (provider or os.getenv("LLM_PROVIDER", "gemini")).lower() == "api"
 
 
 def _parse_json(content):
@@ -98,8 +98,8 @@ def generate(
     SQLite keyed by SHA-256(prompt_version:model:prompt).  Pass
     ``force_refresh=True`` to bypass the cache explicitly.
     """
-    selected_provider = provider or os.getenv("LLM_PROVIDER", "gemini").lower()
-    selected_model = model or _default_model(response_format)
+    selected_provider = (provider or os.getenv("LLM_PROVIDER", "gemini")).lower()
+    selected_model = model or os.getenv("GEMINI_MODEL", "gemini-2.0-flash") if selected_provider == "gemini" else model or _default_model(response_format)
 
     # --- cache lookup ---
     use_cache = task is not None and not force_refresh
