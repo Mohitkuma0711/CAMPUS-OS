@@ -22,9 +22,14 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'VITE_TEST_MODE=true npm run dev',
+    command: 'npm run dev',
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
+    env: {
+      VITE_SUPABASE_URL: 'http://localhost:5173',
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'playwright-publishable-key',
+      VITE_JOB_SCRAPER_API_URL: 'http://localhost:5173',
+    },
   },
 });

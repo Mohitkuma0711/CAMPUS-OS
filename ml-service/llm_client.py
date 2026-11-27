@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-import sys
 import time
 from typing import Any
 
@@ -21,7 +20,7 @@ TEXT_MODEL = "llama3.1:8b"
 def _log_event(event_type, **extra):
     """Emit a structured JSONL log line for observability."""
     record = {"ts": time.time(), "type": event_type, **extra}
-    print(json.dumps(record), file=sys.stderr, flush=True)
+    LOGGER.info("%s", json.dumps(record))
 
 
 class LocalLLMUnavailableError(RuntimeError):

@@ -1,8 +1,10 @@
 import json
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
-from llm_client import generate
+from api_llm_client import APIUnavailableError
+from gemini_client import GeminiUnavailableError
+from llm_client import LocalLLMUnavailableError, generate
 from skill_suggestions import suggest_skills
 
 llm_routes = Blueprint("llm_routes", __name__, url_prefix="/api/llm")
@@ -138,13 +140,19 @@ def improve_resume():
         return jsonify({"error": "Missing or invalid 'resume' in request body"}), 400
 
     prompt = IMPROVE_RESUME_PROMPT.format(resume_data=json.dumps(resume, indent=2))
-    result = generate(
-        prompt,
-        response_format="json",
-        task="improve_resume",
-        prompt_version=cache["prompt_version"],
-        force_refresh=cache["force_refresh"],
-    )
+    try:
+        result = generate(
+            prompt,
+            response_format="json",
+            task="improve_resume",
+            prompt_version=cache["prompt_version"],
+            force_refresh=cache["force_refresh"],
+        )
+    except (APIUnavailableError, GeminiUnavailableError, LocalLLMUnavailableError):
+        current_app.logger.exception("AI resume review provider request failed")
+        return jsonify({
+            "error": "AI resume review is temporarily unavailable. Please try again."
+        }), 503
 
     # Guardrail: validate output structure
     if not isinstance(result, dict) or "issues" not in result:

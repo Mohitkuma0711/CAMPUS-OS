@@ -3,9 +3,8 @@ import { test, expect } from '@playwright/test';
 /**
  * Resume Builder E2E Tests
  *
- * Runs with VITE_TEST_MODE=true — Firebase Auth is mocked with a user
- * that has displayName='Test User' and email='test@example.com', so
- * buildSections skips the name and email questions.
+ * The browser starts with a local profile so these tests focus on the
+ * resume flow rather than repeating the name and email questions.
  *
  * Question flow (fresher basics): targetRole (required) → phone (optional) → location (optional)
  *   - Required questions show "Clear answer" (skips) and "Next"
@@ -15,14 +14,12 @@ import { test, expect } from '@playwright/test';
  * After Basics recap → Education → Projects → Internships (optional) → Skills → Preview
  */
 
-async function mockFirestore(page) {
-  await page.route('**/firestore.googleapis.com/**', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
-  );
-}
-
 async function goToResume(page) {
-  await mockFirestore(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('careeros-resume-draft', JSON.stringify({
+      basics: { name: 'Test User', email: 'test@example.com' },
+    }));
+  });
   await page.goto('/resume');
 }
 
@@ -108,6 +105,23 @@ test.describe('Experience gate', () => {
     await expect(page.locator('text=Before we start, one important question.')).toBeVisible({ timeout: 10_000 });
     await page.locator('button:has-text("I have work experience")').click();
     await expect(page.locator('text=QUESTION 1 OF')).toBeVisible({ timeout: 5000 });
+  });
+
+  test('allows resume creation without an account and saves the draft locally', async ({ page }) => {
+    await page.goto('/resume');
+    await page.locator('button:has-text("I\'m a fresher")').click();
+    await page.locator('#resume-answer').fill('Test User');
+    await page.locator('button:has-text("Next")').click();
+    await page.locator('#resume-answer').fill('Frontend Developer');
+    await expect(page.locator('text=Saved locally')).toBeVisible({ timeout: 3000 });
+    await expect.poll(async () => page.evaluate(() => {
+      const draft = JSON.parse(localStorage.getItem('careeros-resume-draft'));
+      return draft?.basics?.targetRole;
+    })).toBe('Frontend Developer');
+
+    const savedDraft = await page.evaluate(() => JSON.parse(localStorage.getItem('careeros-resume-draft')));
+    expect(savedDraft.basics.name).toBe('Test User');
+    expect(savedDraft.basics.targetRole).toBe('Frontend Developer');
   });
 });
 
@@ -244,7 +258,7 @@ test.describe('Section navigation', () => {
   test('shows Saved status after answering', async ({ page }) => {
     await startFresher(page);
     await page.locator('#resume-answer').fill('Frontend Developer');
-    await expect(page.locator('text=Saved')).toBeVisible({ timeout: 3000 });
+    await expect(page.locator('text=Saved locally')).toBeVisible({ timeout: 3000 });
   });
 
   test('reset button returns to gate', async ({ page }) => {

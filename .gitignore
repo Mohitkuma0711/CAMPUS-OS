@@ -5,12 +5,13 @@ dist/
 !.env.example
 !env/*.example
 env/*.env
+env/job-scraper.localdb.json
 __pycache__/
 *.py[cod]
 *.sqlite3
+ml-service/data/
 .venv/
 test-results/
-.firebase/
 playwright-report/
 .agents/
 .claude/

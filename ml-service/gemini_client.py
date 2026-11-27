@@ -37,7 +37,7 @@ def generate(prompt, response_format="text", model=None):
             endpoint,
             params={"key": api_key},
             json=payload,
-            timeout=30,
+            timeout=60,
         )
         response.raise_for_status()
         content = response.json()["candidates"][0]["content"]["parts"][0]["text"]

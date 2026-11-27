@@ -16,7 +16,7 @@ const CATEGORY_LABELS = {
 
 const CATEGORY_ORDER = ['weak_bullet', 'missing_metrics', 'vague_skill', 'grammar_clarity', 'formatting', 'length_balance', 'other']
 
-export default function ResumeImprover({ resume, onApply, onResumeId, userId, onReRunATS }) {
+export default function ResumeImprover({ resume, onApply }) {
   const [reviewResult, setReviewResult] = useState(null)
   const [selected, setSelected] = useState(new Set())
   const [userInputs, setUserInputs] = useState({})
@@ -59,9 +59,11 @@ export default function ResumeImprover({ resume, onApply, onResumeId, userId, on
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ resume }),
       })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Could not run AI review right now.')
-      if (!data.issues || !Array.isArray(data.issues)) throw new Error('Invalid response from AI review.')
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(data?.error || `AI review service returned an error (${response.status}).`)
+      }
+      if (!data || !Array.isArray(data.issues)) throw new Error('Invalid response from AI review.')
       setReviewResult(data)
       setRunCount((c) => c + 1)
       // Pre-select all ready issues
@@ -71,7 +73,9 @@ export default function ResumeImprover({ resume, onApply, onResumeId, userId, on
       }
       setSelected(initialSelected)
     } catch (requestError) {
-      setError(requestError.message || 'Could not run AI review right now.')
+      setError(requestError instanceof TypeError
+        ? 'Could not connect to the AI review service. Check that it is running and try again.'
+        : requestError.message || 'Could not run AI review right now.')
     } finally { setLoading(false) }
   }
 

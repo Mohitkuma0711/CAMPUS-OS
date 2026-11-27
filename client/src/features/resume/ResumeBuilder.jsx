@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, Download, Edit3, GraduationCap, Briefcase, Plus, RotateCcw, SkipForward, Sparkles, Target, Mail, Phone, MapPin, Globe, Award, BookOpen, Zap } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Download, Edit3, GraduationCap, Briefcase, Plus, RotateCcw, SkipForward, Sparkles, Target, Mail, Phone, MapPin, Globe, Award, BookOpen } from 'lucide-react'
 import './ResumeBuilder.css'
-import { useAuth } from '../../context/AuthContext.jsx'
-import { getActiveDraft, saveResumeDraft, saveResumeVersion, saveResumeVersionWithTag } from '../../lib/firestore.js'
 import JobTitleSkillSuggestions from './JobTitleSkillSuggestions.jsx'
 import ResumeImprover from './ResumeImprover.jsx'
 
@@ -45,7 +43,7 @@ const allBasicsQuestions = [
 function buildSections(level, profile = {}) {
   const basicsQuestions = []
 
-  // Skip asking for name if already fetched from Google
+  // Skip asking for fields already present in the resume.
   if (!profile.name) {
     basicsQuestions.push(['name', 'What should we call you?', 'Your full name', false])
   }
@@ -59,7 +57,7 @@ function buildSections(level, profile = {}) {
     false,
   ])
 
-  // Skip asking for email if already fetched from Google
+  // Skip asking for email if it is already present in the resume.
   if (!profile.email) {
     basicsQuestions.push(['email', 'What email should employers use?', 'you@example.com', false])
   }
@@ -173,7 +171,7 @@ function DraftPrompt({ draft, onContinue, onStartNew }) {
         <button className="gate-card" onClick={onContinue}>
           <Edit3 size={26} />
           <strong>Continue this resume</strong>
-          <span>Pick up exactly where you left off. All your previous answers are saved.</span>
+          <span>Pick up where you left off. This draft is saved in this browser.</span>
         </button>
         <button className="gate-card gate-card-secondary" onClick={onStartNew}>
           <Plus size={26} />
@@ -318,40 +316,32 @@ function RpEntry({ primary, secondary, dates, description, highlighted, prefix }
   </div>
 }
 
-export default function ResumeBuilder({ initialResume, resumeId }) {
+export default function ResumeBuilder() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, experienceLevel, setExperienceLevel } = useAuth()
-  const storageKey = `careeros-resume-draft:${user?.uid || 'anonymous'}`
+  const storageKey = 'careeros-resume-draft'
 
-  const initializedResumeId = useRef(null)
-
-  const [resume, setResume] = useState(() => {
+  const [draftOnLoad] = useState(() => {
     try {
-      const parsed = initialResume || JSON.parse(localStorage.getItem(storageKey)) || clone(emptyResume)
-      const r = mergeWithDefault(parsed)
-      if (user?.displayName && !r.basics.name) r.basics.name = user.displayName
-      if (user?.email && !r.basics.email) r.basics.email = user.email
-      if (user?.phoneNumber && !r.basics.phone) r.basics.phone = user.phoneNumber
-      return r
+      return JSON.parse(localStorage.getItem(storageKey))
     } catch {
-      const r = mergeWithDefault(initialResume || emptyResume)
-      if (user?.displayName && !r.basics.name) r.basics.name = user.displayName
-      if (user?.email && !r.basics.email) r.basics.email = user.email
-      return r
+      localStorage.removeItem(storageKey)
+      return null
     }
   })
+  const hasSavedDraft = Boolean(draftOnLoad?.basics?.targetRole)
+  const [resume, setResume] = useState(() => mergeWithDefault(draftOnLoad || emptyResume))
 
   const [sections, setSections] = useState(() =>
-    buildSections(resume.experienceLevel || experienceLevel || 'fresher', {
-      name: resume.basics.name || user?.displayName,
-      email: resume.basics.email || user?.email,
+    buildSections(resume.experienceLevel || 'fresher', {
+      name: resume.basics.name,
+      email: resume.basics.email,
     })
   )
   const [sectionIndex, setSectionIndex] = useState(0)
   const [questionIndex, setQuestionIndex] = useState(0)
   const [itemIndex, setItemIndex] = useState(0)
-  const [mode, setMode] = useState('loading') // loading | gate | draft-prompt | questions | recap | preview
+  const [mode, setMode] = useState(() => hasSavedDraft ? 'draft-prompt' : 'gate')
   const [detailMode, setDetailMode] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [error, setError] = useState('')
@@ -359,150 +349,34 @@ export default function ResumeBuilder({ initialResume, resumeId }) {
   const [improveNote, setImproveNote] = useState('')
   const [previousAnswer, setPreviousAnswer] = useState(null)
   const [saved, setSaved] = useState(false)
-  const [activeDraft, setActiveDraft] = useState(null)
+  const [activeDraft, setActiveDraft] = useState(() => hasSavedDraft ? { resumeData: mergeWithDefault(draftOnLoad) } : null)
   const [showTitleSkills, setShowTitleSkills] = useState(() => new URLSearchParams(location.search).has('skills'))
   const [showJDUpgrade, setShowJDUpgrade] = useState(false)
   const [highlightedFields, setHighlightedFields] = useState(new Set())
   const highlightTimer = useRef(null)
-  const [resumeVersion, setResumeVersion] = useState(1)
 
   useEffect(() => {
     if (new URLSearchParams(location.search).has('skills')) setShowTitleSkills(true)
   }, [location.search])
 
-  // Sync Google user profile details into resume if missing
   useEffect(() => {
-    if (user) {
-      setResume((current) => {
-        let changed = false
-        const next = clone(current)
-        if (user.displayName && !next.basics.name) {
-          next.basics.name = user.displayName
-          changed = true
-        }
-        if (user.email && !next.basics.email) {
-          next.basics.email = user.email
-          changed = true
-        }
-        if (user.phoneNumber && !next.basics.phone) {
-          next.basics.phone = user.phoneNumber
-          changed = true
-        }
-        return changed ? next : current
-      })
-      setSections(
-        buildSections(resume.experienceLevel || experienceLevel || 'fresher', {
-          name: resume.basics.name || user.displayName,
-          email: resume.basics.email || user.email,
-        })
-      )
-    }
-  }, [user])
-
-  // Check for existing draft on mount or when resumeId changes
-  useEffect(() => {
-    if (initialResume) {
-      if (initializedResumeId.current === resumeId) return
-      initializedResumeId.current = resumeId || 'loaded'
-
-      const r = mergeWithDefault(initialResume)
-      if (user?.displayName && !r.basics.name) r.basics.name = user.displayName
-      if (user?.email && !r.basics.email) r.basics.email = user.email
-      setResume(r)
-      const level = r.experienceLevel || experienceLevel || 'fresher'
-      setSections(buildSections(level, { name: r.basics?.name || user?.displayName, email: r.basics?.email || user?.email }))
-
-      const hasContent = r.basics?.targetRole || r.education?.length > 0 || r.experience?.length > 0 || r.projects?.length > 0 || r.skills?.skills
-      if (hasContent) {
-        setMode('preview')
-      } else {
-        setMode('questions')
-      }
-      return
-    }
-    let cancelled = false
-    async function checkDraft() {
-      if (!user) { setMode('gate'); return }
-      try {
-        let timeoutId
-        const timeout = new Promise((resolve) => {
-          timeoutId = window.setTimeout(() => resolve(null), 1500)
-        })
-        const draft = await Promise.race([getActiveDraft(user.uid), timeout])
-        window.clearTimeout(timeoutId)
-        if (cancelled) return
-        if (draft?.resumeData?.basics?.targetRole || draft?.resumeData?.basics?.name) {
-          setActiveDraft(draft)
-          setMode('draft-prompt')
-        } else if (!experienceLevel) {
-          setMode('gate')
-        } else {
-          const r = clone(emptyResume)
-          r.experienceLevel = experienceLevel
-          if (user?.displayName) r.basics.name = user.displayName
-          if (user?.email) r.basics.email = user.email
-          if (user?.phoneNumber) r.basics.phone = user.phoneNumber
-          setResume(r)
-          setSections(buildSections(experienceLevel, { name: user.displayName, email: user.email }))
-          setMode('questions')
-        }
-      } catch {
-        if (!cancelled) setMode(experienceLevel ? 'questions' : 'gate')
-      }
-    }
-    checkDraft()
-    return () => { cancelled = true }
-  }, [initialResume, resumeId, user, experienceLevel])
-
-  // Clear resume state when user signs out
-  useEffect(() => {
-    if (!user) {
-      setResume(clone(emptyResume))
-      localStorage.removeItem(storageKey)
-    }
     return () => { if (highlightTimer.current) clearTimeout(highlightTimer.current) }
-  }, [user, storageKey])
+  }, [])
 
-  // Handle AI improve apply: version pre-fix, patch, save, highlight, re-run ATS
-  const handleImproveApply = async (patchedResume, changedPaths) => {
-    // 1. Save pre-fix version with tag
-    if (user && resumeId) {
-      try {
-        await saveResumeVersionWithTag(user.uid, resumeId, resume, resumeVersion, 'pre_ai_improve')
-      } catch { /* test mode or offline */ }
-    }
-
-    // 2. Apply the patched resume
-    const newVersion = resumeVersion + 1
+  // Handle AI improve apply: patch, persist locally, and highlight changes.
+  const handleImproveApply = (patchedResume, changedPaths) => {
     setResume(patchedResume)
-    setResumeVersion(newVersion)
-
-    // 3. Save new version with source tag
-    if (user && resumeId) {
-      try {
-        await saveResumeVersionWithTag(user.uid, resumeId, patchedResume, newVersion, 'ai_improved')
-      } catch { /* test mode or offline */ }
-    }
-
-    // 4. Persist to localStorage
     localStorage.setItem(storageKey, JSON.stringify(patchedResume))
-
-    // 5. Highlight changed fields
     setHighlightedFields(new Set(changedPaths))
     if (highlightTimer.current) clearTimeout(highlightTimer.current)
     highlightTimer.current = setTimeout(() => setHighlightedFields(new Set()), 4000)
   }
 
-  // Handle gating question answer
-  const handleGate = async (level) => {
-    await setExperienceLevel(level)
-    const r = clone(emptyResume)
+  const handleGate = (level) => {
+    const r = mergeWithDefault(resume)
     r.experienceLevel = level
-    if (user?.displayName) r.basics.name = user.displayName
-    if (user?.email) r.basics.email = user.email
-    if (user?.phoneNumber) r.basics.phone = user.phoneNumber
     setResume(r)
-    setSections(buildSections(level, { name: user?.displayName, email: user?.email }))
+    setSections(buildSections(level, { name: r.basics.name, email: r.basics.email }))
     setSectionIndex(0)
     setQuestionIndex(0)
     setItemIndex(0)
@@ -513,35 +387,23 @@ export default function ResumeBuilder({ initialResume, resumeId }) {
   // Handle draft prompt
   const handleContinueDraft = () => {
     if (activeDraft?.resumeData) {
-      const r = clone(activeDraft.resumeData)
-      if (!r.internships) r.internships = []
-      if (!r.experienceLevel) r.experienceLevel = experienceLevel || 'fresher'
-      if (!r.basics.name && user?.displayName) r.basics.name = user.displayName
-      if (!r.basics.email && user?.email) r.basics.email = user.email
+      const r = mergeWithDefault(activeDraft.resumeData)
+      if (!r.experienceLevel) r.experienceLevel = 'fresher'
       setResume(r)
-      setSections(buildSections(r.experienceLevel, { name: r.basics?.name || user?.displayName, email: r.basics?.email || user?.email }))
+      setSections(buildSections(r.experienceLevel, { name: r.basics.name, email: r.basics.email }))
     }
     setMode('questions')
   }
 
-  const handleStartNew = async () => {
-    if (!experienceLevel) {
-      setMode('gate')
-      return
-    }
-    const r = clone(emptyResume)
-    r.experienceLevel = experienceLevel
-    if (user?.displayName) r.basics.name = user.displayName
-    if (user?.email) r.basics.email = user.email
-    if (user?.phoneNumber) r.basics.phone = user.phoneNumber
-    setResume(r)
-    setSections(buildSections(experienceLevel, { name: user?.displayName, email: user?.email }))
+  const handleStartNew = () => {
+    setResume(clone(emptyResume))
+    setActiveDraft(null)
     localStorage.removeItem(storageKey)
     setSectionIndex(0)
     setQuestionIndex(0)
     setItemIndex(0)
     setIsEditing(false)
-    setMode('questions')
+    setMode('gate')
   }
 
   const section = sections[sectionIndex]
@@ -556,20 +418,15 @@ export default function ResumeBuilder({ initialResume, resumeId }) {
   const question = questions?.[questionIndex]
   const progress = section ? Math.round(((sectionIndex + questionIndex / Math.max(questions?.length || 1, 1)) / sections.length) * 100) : 0
 
-  // Auto-save with debounce
+  // Auto-save browser drafts with a debounce.
   useEffect(() => {
-    const timer = setTimeout(async () => {
+    const timer = setTimeout(() => {
       if (!resume.basics.name && !resume.basics.targetRole) return
       localStorage.setItem(storageKey, JSON.stringify(resume))
-      if (user) {
-        try {
-          await (resumeId ? saveResumeVersion(user.uid, resumeId, resume) : saveResumeDraft(user.uid, resume))
-        } catch { /* test mode or offline — local save is enough */ }
-      }
       setSaved(true)
     }, 400)
     return () => clearTimeout(timer)
-  }, [resume, user, resumeId, storageKey])
+  }, [resume, storageKey])
 
   const updateAnswer = (value) => setResume((current) => {
     const next = clone(current)
@@ -680,23 +537,16 @@ export default function ResumeBuilder({ initialResume, resumeId }) {
   }
 
   // —— Render modes ——
-  if (mode === 'loading') return <main className="resume-builder"><div className="builder-loading">Checking for your resume draft...</div></main>
   if (showTitleSkills && mode !== 'questions' && mode !== 'preview') return <main className="resume-builder"><JobTitleSkillSuggestions onConfirm={addSuggestedSkills} onDismiss={() => setShowTitleSkills(false)} /></main>
   if (mode === 'gate') return <ExperienceGate onSelect={handleGate} />
   if (mode === 'draft-prompt') return <DraftPrompt draft={activeDraft} onContinue={handleContinueDraft} onStartNew={handleStartNew} />
-  if (mode === 'preview') return <ResumePreview resume={resume} sections={sections} onEdit={beginSection} onTailorSkills={() => setShowTitleSkills(true)} showTitleSkills={showTitleSkills} onAddSkills={addSuggestedSkills} onDismissTitleSkills={() => setShowTitleSkills(false)} onGoToATS={() => navigate('/ats')} onResumeImprove={<ResumeImprover resume={resume} onApply={handleImproveApply} onResumeId={resumeId} userId={user?.uid} />} highlightedFields={highlightedFields} />
+  if (mode === 'preview') return <ResumePreview resume={resume} sections={sections} onEdit={beginSection} onTailorSkills={() => setShowTitleSkills(true)} showTitleSkills={showTitleSkills} onAddSkills={addSuggestedSkills} onDismissTitleSkills={() => setShowTitleSkills(false)} onGoToATS={() => navigate('/ats')} onResumeImprove={<ResumeImprover resume={resume} onApply={handleImproveApply} />} highlightedFields={highlightedFields} />
   if (mode === 'recap') return <main className="resume-builder"><Progress section={section} progress={progress} saved={saved} level={resume.experienceLevel} onBack={() => setMode('questions')} onReset={reset} /><SectionRecap section={section} sections={sections} resume={resume} onEdit={editItem} onAddDetail={addDetail} onAddAnother={addItem} onContinue={continueSection} onSkipSection={skipSection} /></main>
 
   // Questions mode
   return <main className="resume-builder">
     <Progress section={section} progress={progress} saved={saved} level={resume.experienceLevel} onBack={() => sectionIndex ? beginSection(sectionIndex - 1) : null} onReset={reset} />
     <div className="conversation">
-      {section.key === 'basics' && (resume.basics.name || resume.basics.email) && (
-        <div className="google-prefill-badge">
-          <Check size={13} />
-          <span>Profile synced from Google: <strong>{resume.basics.name}</strong> {resume.basics.email ? `(${resume.basics.email})` : ''}</span>
-        </div>
-      )}
       <div className="conversation-meta">
         <span>QUESTION {questionIndex + 1} OF {questions.length}</span>
         <span>{section.label}{resume.experienceLevel === 'fresher' && section.optional ? ' · Optional' : ''}</span>
@@ -742,7 +592,7 @@ function Progress({ section, progress, saved, level, onBack, onReset }) {
   return <header className="builder-header">
     <button className="back-button" onClick={onBack}><ArrowLeft size={16} /> Back</button>
     <div className="builder-brand">Career<span>OS</span> <small>Resume builder{level ? ` · ${level === 'fresher' ? 'Fresher' : 'Experienced'}` : ''}</small></div>
-    <div className="builder-status">{saved && <><Check size={13} /> Saved</>}<button title="Start over" className="reset-button" onClick={onReset}><RotateCcw size={15} /></button></div>
+    <div className="builder-status">{saved && <><Check size={13} /> Saved locally</>}<button title="Start over" className="reset-button" onClick={onReset}><RotateCcw size={15} /></button></div>
     <div className="builder-progress"><div><span>{section.label}</span><span>{progress}% complete</span></div><i style={{ width: `${progress}%` }} /></div>
   </header>
 }
